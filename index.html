@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>MK Time Tracker | Grand Prix</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --mk-red: #e60012;
+      --mk-blue: #009be5;
+      --mk-green: #2dc42d;
+      --mk-yellow: #fce100;
+      --mk-dark: #2d2d2d;
+      --mk-white: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.1); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.3); }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      margin: 0;
+      padding-bottom: 120px;
+      min-height: 100vh;
+      color: var(--mk-dark);
+      background-color: #64b0ff; 
+      overflow-y: auto; 
+      background-image: url('pista.jpg'), linear-gradient(to bottom, #1a2a6c, #b21f1f, #fdbb2d);
+      background-size: cover;
+      background-position: center center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+      transition: background-image 0.5s ease-in-out, transform 0.5s ease, filter 0.5s ease, opacity 0.5s ease;
+    }
+
+    body.race-mode { background-image: url('pista2.jpg'); }
+
+    /* --- EFEITOS VISUAIS DE ATAQUE --- */
+    @keyframes spin-slip {
+      0% { transform: rotate(0deg) translateX(0); }
+      25% { transform: rotate(5deg) translateX(10px); }
+      50% { transform: rotate(-5deg) translateX(-10px); }
+      75% { transform: rotate(5deg) translateX(10px); }
+      100% { transform: rotate(0deg) translateX(0); }
+    }
+    .banana-effect { animation: spin-slip 1s ease-in-out; }
+
+    .lightning-effect { transform: scale(0.5); transform-origin: center top; filter: brightness(1.5) sepia(1); }
+
+    .ink-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 9999;
+      background-image: radial-gradient(circle at 20% 30%, #000 5%, transparent 20%),
+                        radial-gradient(circle at 80% 70%, #000 8%, transparent 25%),
+                        radial-gradient(circle at 50% 50%, #000 10%, transparent 30%),
+                        radial-gradient(circle at 30% 80%, #000 6%, transparent 15%);
+      opacity: 0; transition: opacity 2s ease-out;
+    }
+    .ink-active { opacity: 0.95; }
+
+    @keyframes shake-hard {
+      0% { transform: translate(1px, 1px) rotate(0deg); }
+      10% { transform: translate(-1px, -2px) rotate(-1deg); }
+      20% { transform: translate(-3px, 0px) rotate(1deg); }
+      30% { transform: translate(3px, 2px) rotate(0deg); }
+      40% { transform: translate(1px, -1px) rotate(1deg); }
+      50% { transform: translate(-1px, 2px) rotate(-1deg); }
+      60% { transform: translate(-3px, 1px) rotate(0deg); }
+      70% { transform: translate(3px, 1px) rotate(-1deg); }
+      80% { transform: translate(-1px, -1px) rotate(1deg); }
+      90% { transform: translate(1px, 2px) rotate(0deg); }
+      100% { transform: translate(1px, -2px) rotate(-1deg); }
+    }
+    .shell-effect { animation: shake-hard 0.5s; border: 5px solid red; }
+
+    .boo-effect { filter: grayscale(100%) blur(4px); opacity: 0.2; pointer-events: none; }
+
+    @keyframes flash-bang {
+      0% { background-color: white; filter: brightness(10); transform: translate(0,0); }
+      60% { background-color: white; filter: brightness(10); } 
+      70% { background-color: #ffaa00; filter: brightness(2); transform: translate(-5px, 5px); }
+      80% { filter: brightness(1); transform: translate(5px, -5px); }
+      90% { transform: translate(-5px, 5px); }
+      100% { transform: translate(0,0); }
+    }
+    .bobomb-effect { animation: flash-bang 4s ease-out; }
+
+    .attack-toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.9); color: #fff; padding: 15px 25px;
+      border-radius: 50px; font-family: 'Fredoka', sans-serif; font-size: 18px;
+      z-index: 10000; border: 3px solid var(--mk-yellow);
+      display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      animation: float-toast 0.5s ease-out;
+    }
+    @keyframes float-toast { from { transform: translate(-50%, -50px); opacity:0; } to { transform: translate(-50%, 0); opacity:1; } }
+
+    /* --- MODAL --- */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10001; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+    .modal-content { background: #fff; padding: 25px; border-radius: 25px; width: 90%; max-width: 400px; text-align: center; border: 4px solid var(--mk-blue); box-shadow: 0 20px 50px rgba(0,0,0,0.5); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    
+    .item-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+    .item-btn { background: #f0f2f5; border: 2px solid #ddd; border-radius: 15px; padding: 10px; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; }
+    .item-btn:hover { background: #e6f7ff; border-color: var(--mk-blue); transform: translateY(-3px); }
+    .item-icon { font-size: 28px; margin-bottom: 5px; }
+    .item-name { font-weight: 800; font-family: 'Fredoka'; color: #555; font-size: 12px; }
+    .btn-close-modal { background: #ccc; color: #333; border: none; padding: 10px 20px; border-radius: 20px; font-weight: bold; cursor: pointer; }
+
+    h1, h2, h3, button, th { font-family: 'Fredoka', sans-serif; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* VIEW BASICS */
+    .view { display: none; opacity: 0; transition: opacity 0.4s ease; }
+    .view.active { display: flex; flex-direction: column; opacity: 1; }
+    .login-container { height: 100vh; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+    .login-card { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); padding: 40px; border-radius: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); width: 90%; max-width: 400px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.3); outline: 4px solid rgba(230, 0, 18, 0.9); }
+    .login-card h1 { color: var(--mk-white); font-size: 32px; margin-bottom: 5px; text-shadow: 0 3px 0 var(--mk-red); }
+    .login-card p { color: var(--mk-yellow); font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+    .mk-input { width: 100%; padding: 15px 20px; margin: 10px 0; border: none; border-radius: 50px; font-size: 16px; font-family: 'Nunito', sans-serif; font-weight: 700; transition: all 0.3s; background: rgba(255, 255, 255, 0.9); color: #333; }
+    .mk-input:focus { outline: none; background: #ffffff; box-shadow: 0 0 0 4px var(--mk-blue); transform: scale(1.02); }
+    .btn-start { width: 100%; padding: 15px; background: linear-gradient(to bottom, #009be5, #007bb5); color: white; border: none; border-radius: 50px; font-size: 20px; font-weight: 900; cursor: pointer; margin-top: 25px; box-shadow: 0 5px 0 #005f8d, 0 10px 20px rgba(0,0,0,0.4); transition: transform 0.1s, box-shadow 0.1s; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+    .btn-start:active { transform: translateY(4px); box-shadow: 0 1px 0 #005f8d; }
+
+    header { background: rgba(255, 255, 255, 0.95); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-bottom: 5px solid var(--mk-red); position: sticky; top: 0; z-index: 100; }
+    .logo-area { display: flex; align-items: center; gap: 10px; }
+    .mushroom-icon { width: 35px; height: 35px; background: var(--mk-red); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 20px; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    .player-card { background: #f0f2f5; padding: 5px 15px; border-radius: 30px; display: flex; align-items: center; gap: 10px; border: 2px solid #ddd; }
+    .char-select { appearance: none; border: none; background: transparent; font-family: 'Fredoka'; font-weight: 700; color: var(--mk-blue); cursor: pointer; font-size: 14px; text-align: center; }
+    .char-avatar { width: 35px; height: 35px; border-radius: 50%; object-fit: cover; border: 2px solid var(--mk-yellow); background: white; }
+    .name-input { background: transparent; border: none; font-family: 'Fredoka', sans-serif; font-size: 16px; color: var(--mk-dark); font-weight: 700; width: 120px; text-align: right; }
+    .name-input:focus { outline: none; border-bottom: 2px solid var(--mk-blue); }
+    .btn-quit { background: #ff4d4d; color: white; border: none; border-radius: 10px; padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+
+    .tabs-container { display: flex; justify-content: center; gap: 15px; margin: 25px 0; }
+    .mk-tab { background: rgba(255, 255, 255, 0.9); border: 2px solid transparent; padding: 12px 25px; border-radius: 20px; font-size: 16px; font-weight: 700; color: #999; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 8px; }
+    .mk-tab:hover { transform: translateY(-2px); }
+    .mk-tab.active { background: var(--mk-yellow); color: var(--mk-dark); border: 2px solid #e6cb00; box-shadow: 0 4px 0 #e6cb00; }
+
+    main { width: 95%; max-width: 1100px; margin: 0 auto; }
+    .game-panel { background: rgba(255, 255, 255, 0.95); border-radius: 25px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 1px solid #fff; }
+    .controls-hud { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; background: var(--mk-dark); color: white; padding: 15px 25px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); position: relative; overflow: hidden; }
+    
+    .gauge-container { position: relative; width: 120px; height: 60px; overflow: hidden; text-align: center; }
+    .gauge-bg { width: 120px; height: 120px; background: #444; border-radius: 50%; position: absolute; top: 0; left: 0; z-index: 1; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+    .gauge-center { width: 10px; height: 10px; background: white; border-radius: 50%; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 10; }
+    .gauge-needle { width: 50px; height: 4px; background: var(--mk-red); position: absolute; bottom: 2px; left: 50%; transform-origin: 0% 50%; z-index: 5; transform: rotate(180deg); transition: transform 1s cubic-bezier(0.175, 0.885, 0.32, 1.275); border-radius: 2px; }
+    .gauge-bg::after { content: ''; position: absolute; top: 10px; left: 10px; right: 10px; bottom: 10px; border-radius: 50%; border: 10px solid; border-color: var(--mk-red) var(--mk-green) transparent transparent; transform: rotate(-45deg); }
+    .coin-balance { font-size: 24px; font-family: 'Fredoka', sans-serif; color: var(--mk-yellow); text-shadow: 0 2px 0 rgba(0,0,0,0.5); text-align: right; }
+    
+    .table-scroll { overflow-x: auto; scrollbar-width: thin; max-width: 100%; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0 10px; }
+    th { color: #555; font-size: 12px; padding: 10px 15px; text-align: left; font-weight: 800; white-space: nowrap; }
+    tr.data-row { background: rgba(249, 249, 249, 0.8); transition: transform 0.2s; }
+    tr.data-row:hover { transform: scale(1.01); background: white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); position: relative; z-index: 10; }
+    td { padding: 15px; border-top: 2px solid rgba(238, 238, 238, 0.5); border-bottom: 2px solid rgba(238, 238, 238, 0.5); }
+    td:first-child { border-left: 2px solid rgba(238, 238, 238, 0.5); border-top-left-radius: 15px; border-bottom-left-radius: 15px; }
+    td:last-child { border-right: 2px solid rgba(238, 238, 238, 0.5); border-top-right-radius: 15px; border-bottom-right-radius: 15px; }
+    input[type="time"] { border: 1px solid #ddd; border-radius: 8px; padding: 5px; font-family: 'Nunito'; font-weight: 700; color: var(--mk-dark); background: rgba(255,255,255,0.8); }
+
+    /* --- RANKING LAYOUT CORRIGIDO --- */
+    .leaderboard-container { display: flex; flex-direction: column; gap: 10px; }
+    
+    .rank-card {
+      display: grid;
+      grid-template-columns: 50px 60px 1fr 110px 90px; 
+      align-items: center; 
+      padding: 15px 15px; 
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 15px; 
+      border: 2px solid rgba(238, 238, 238, 0.5); 
+      transition: all 0.3s;
+    }
+
+    .rank-card.pos-1 { 
+      border-color: var(--mk-yellow); 
+      background: linear-gradient(to right, rgba(255, 249, 196, 0.95), rgba(255, 255, 255, 0.9)); 
+      box-shadow: 0 10px 20px rgba(252, 225, 0, 0.2); 
+    }
+    
+    .rank-card.pos-2 { border-color: #C0C0C0; }
+    .rank-card.pos-3 { border-color: #cd7f32; }
+    
+    .rank-num { font-family: 'Fredoka', sans-serif; font-size: 24px; color: #777; text-align: center; }
+    .rank-img { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #ddd; object-fit: cover; }
+    .rank-card.pos-1 .rank-img { border-color: var(--mk-yellow); }
+    .rank-details strong { font-size: 18px; }
+    .rank-last-seen { font-size: 11px; color: #777; margin-top: 4px; font-weight: 600; opacity: 0.8; }
+    
+    .rank-score { 
+      font-family: 'Nunito', sans-serif; 
+      font-size: 20px; font-weight: 900; 
+      text-align: center; 
+      font-variant-numeric: tabular-nums; 
+      padding: 5px 8px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      letter-spacing: 0.5px;
+    }
+    .text-pos { color: #009900; background-color: rgba(45, 196, 45, 0.1); border-color: rgba(45, 196, 45, 0.15); }
+    .text-neg { color: #cc0000; background-color: rgba(230, 0, 18, 0.08); border-color: rgba(230, 0, 18, 0.15); }
+    
+    .rank-action { 
+      display: flex; justify-content: center; align-items: center; gap: 8px; 
+    }
+    
+    /* BOTOES */
+    .btn-item-box { background: linear-gradient(135deg, #ff0055, #ffcc00); color: white; border: none; border-radius: 10px; width: 36px; height: 36px; font-size: 18px; cursor: pointer; box-shadow: 0 4px 0 #b3003b; display: flex; align-items: center; justify-content: center; transition: transform 0.1s; }
+    .btn-item-box:active { transform: translateY(4px); box-shadow: none; }
+    
+    .btn-bomb { background: transparent; border: none; font-size: 24px; cursor: pointer; transition: transform 0.2s; width: 30px; display: flex; justify-content: center; align-items: center; }
+    .btn-bomb:hover { transform: scale(1.2) rotate(10deg); }
+
+    .btn-delete-all { background: none; border: none; color: #ff4d4d; font-weight: 900; font-size: 16px; cursor: pointer; transition: transform 0.2s; }
+    .btn-delete-all:hover { transform: scale(1.3); color: red; }
+
+    .item-box-footer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, 0.95); padding: 10px 15px; border-radius: 20px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 4px solid var(--mk-blue); z-index: 999; animation: float 3s ease-in-out infinite; }
+    @keyframes float { 0% { transform: translate(-50%, 0px); } 50% { transform: translate(-50%, -10px); } 100% { transform: translate(-50%, 0px); } }
+    .date-input-footer { border: none; background: #f0f2f5; padding: 10px; border-radius: 10px; font-weight: bold; width: 110px; text-align: center; }
+    .btn-add-lap { background: var(--mk-green); color: white; border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 0 #1e8e1e; }
+    .btn-add-lap:active { transform: translateY(4px); box-shadow: none; }
+    .save-status { font-size: 12px; font-weight: 800; margin-left: 10px; color: #555; }
+
+  </style>
+</head>
+<body>
+
+  <div id="inkOverlay" class="ink-overlay"></div>
+  <div id="toastMessage" class="attack-toast"></div>
+
+  <div id="itemSelectionModal" class="modal-overlay">
+    <div class="modal-content">
+      <h3 style="color:var(--mk-red); margin-top:0;">Escolha seu ataque!</h3>
+      <p id="modalTargetName" style="color:#777; font-size:14px; margin-bottom:15px;">Contra: ...</p>
+      
+      <div class="item-grid">
+        <div class="item-btn" onclick="selecionarItem('banana')">
+          <div class="item-icon">🍌</div>
+          <div class="item-name">Banana</div>
+        </div>
+        <div class="item-btn" onclick="selecionarItem('blooper')">
+          <div class="item-icon">🦑</div>
+          <div class="item-name">Lula</div>
+        </div>
+        <div class="item-btn" onclick="selecionarItem('lightning')">
+          <div class="item-icon">⚡</div>
+          <div class="item-name">Raio</div>
+        </div>
+        <div class="item-btn" onclick="selecionarItem('shell')">
+          <div class="item-icon">🐢</div>
+          <div class="item-name">Casco</div>
+        </div>
+        <div class="item-btn" onclick="selecionarItem('boo')">
+          <div class="item-icon">👻</div>
+          <div class="item-name">Boo</div>
+        </div>
+        <div class="item-btn" onclick="selecionarItem('bobomb')">
+          <div class="item-icon">💣</div>
+          <div class="item-name">Bomba</div>
+        </div>
+      </div>
+
+      <button class="btn-close-modal" onclick="fecharModalAtaque()">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="loginView" class="view active">
+    <div class="login-container">
+      <div class="login-card">
+        <h1>MK PONTO <span>8</span></h1>
+        <p>Grand Prix de Horas</p>
+        <input type="email" id="email" class="mk-input" placeholder="Piloto (Email)">
+        <input type="password" id="password" class="mk-input" placeholder="Chave de Ignição (Senha)">
+        <button class="btn-start" onclick="fazerLogin()">LARGADA! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appView" class="view">
+    <header>
+      <div class="logo-area">
+        <div class="mushroom-icon">M</div>
+        <h2 style="margin:0; color:var(--mk-red);">Mario Ponto</h2>
+      </div>
+      
+      <div class="player-card">
+        <img id="currentAvatar" src="" class="char-avatar" alt="Char">
+        <select id="charSelect" class="char-select" onchange="mudarPersonagem()">
+          </select>
+        <input type="text" id="userNameInput" class="name-input" placeholder="Seu Nome" oninput="triggerAutoSave()">
+        <button class="btn-quit" onclick="fazerLogout()">SAIR</button>
+      </div>
+    </header>
+
+    <div class="tabs-container">
+      <div id="tabBtnPonto" class="mk-tab active" onclick="switchTab('ponto')"><span>⏱️</span> VOLTAS</div>
+      <div id="tabBtnRank" class="mk-tab" onclick="switchTab('ranking')"><span>🏆</span> PODIUM</div>
+    </div>
+
+    <main>
+      <div id="tabPonto">
+        <div class="game-panel">
+          <div class="controls-hud">
+            <div style="display:flex; align-items:center; gap:20px;">
+              <div class="gauge-container">
+                <div class="gauge-bg"></div>
+                <div id="gaugeNeedle" class="gauge-needle"></div>
+                <div class="gauge-center"></div>
+              </div>
+              <div>
+                <small>SALDO INICIAL</small><br>
+                <input type="text" id="saldoInicial" value="00:00" onchange="atualizarSaldoDisplay()" 
+                style="background:rgba(255,255,255,0.2); border:none; color:white; font-family:'Fredoka'; font-size:20px; width:80px; text-align:center; border-radius:10px;">
+              </div>
+            </div>
+
+            <div style="text-align:right;">
+              <small>TOTAL MOEDAS</small><br>
+              <span id="saldoFinal" class="coin-balance">00:00</span>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table id="tabelaPonto">
+              <thead>
+                <tr>
+                  <th>DIA</th> <th>DATA</th> <th>ENTRADA</th> <th>SAÍDA 1</th> <th>VOLTA</th> <th>SAÍDA 2</th> <th>TEMPO</th> <th>SALDO</th> 
+                  <th><button class="btn-delete-all" onclick="excluirTodosDias()" title="Excluir Todos">✕</button></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tabRanking" style="display:none;">
+        <div class="game-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+             <h2 style="margin:0;">Guerra de Itens</h2>
+             <button id="btnAdminClear" onclick="adminZerarRanking()" style="display:none; background:var(--mk-red); color:white; border:none; padding:8px 15px; border-radius:20px; font-weight:bold; cursor:pointer; box-shadow: 0 4px 0 #990000;">
+               ⚠️ ZERAR PISTA
+             </button>
+          </div>
+          <div id="rankingList" class="leaderboard-container"></div>
+        </div>
+      </div>
+    </main>
+
+    <div id="footerControls" class="item-box-footer">
+      <input type="text" id="dataDia" maxlength="8" placeholder="DDMMAAAA" class="date-input-footer">
+      <button class="btn-add-lap" onclick="adicionarDiaManual()" title="Nova Volta">+</button>
+      <div id="saveStatus" class="save-status">☁️ OK</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile, setPersistence, browserSessionPersistence } 
+      from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, getDocs, query, orderBy, writeBatch, deleteDoc, updateDoc, onSnapshot } 
+      from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD8Y1A3lXLlrD_ETI1_NPFwTEWsqNWRnS4",
+      authDomain: "controle-de-ponto-7a1e9.firebaseapp.com",
+      projectId: "controle-de-ponto-7a1e9",
+      storageBucket: "controle-de-ponto-7a1e9.firebasestorage.app",
+      messagingSenderId: "461441346573",
+      appId: "1:461441346573:web:e0f0a81646ffbab0547944"
+    };
+
+    const ADMIN_EMAIL = "vitor.contabilidade@cecr.com.br"; 
+
+    // --- CONFIGURAÇÃO DE PERSONAGENS (LOCAL NA PASTA IMG) ---
+    const CHARACTERS = {
+      'mario': 'img/mario.png',
+      'luigi': 'img/luigi.png',
+      'peach': 'img/peach.png',
+      'toad': 'img/toad.png',
+      'yoshi': 'img/yoshi.png',
+      'bowser': 'img/bowser.png',
+      'wario': 'img/wario.png',
+      'dk': 'img/dk.png'
+    };
+
+    // --- ITENS DE ATAQUE ---
+    const ATTACK_ITEMS = [
+      { id: 'banana', name: 'uma Banana', icon: '🍌' },
+      { id: 'blooper', name: 'uma Lula (Blooper)', icon: '🦑' },
+      { id: 'lightning', name: 'um Relâmpago', icon: '⚡' },
+      { id: 'shell', name: 'um Casco Vermelho', icon: '🐢' },
+      { id: 'boo', name: 'um Fantasma (Boo)', icon: '👻' },
+      { id: 'bobomb', name: 'uma Bob-omb', icon: '💣' }
+    ];
+
+    // --- SONS (AUDIOS) ---
+    const SOUNDS = {
+      start: new Audio('https://themushroomkingdom.net/sounds/wav/mk64/mk64_announcer00.wav'), 
+      coin: new Audio('https://themushroomkingdom.net/sounds/wav/smw/smw_coin.wav'),
+      delete: new Audio('https://themushroomkingdom.net/sounds/wav/smw/smw_shell_ricochet.wav'),
+      save: new Audio('https://themushroomkingdom.net/sounds/wav/smw/smw_power-up.wav'),
+      motor: new Audio('https://themushroomkingdom.net/sounds/wav/mk64/mk64_motor.wav'),
+      itemBox: new Audio('https://themushroomkingdom.net/sounds/wav/smw/smw_power-up_appears.wav'),
+      banana: new Audio('https://themushroomkingdom.net/sounds/wav/smk/smk_spin_out.wav'),
+      blooper: new Audio('https://themushroomkingdom.net/sounds/wav/sms/sms_blob.wav'),
+      lightning: new Audio('https://themushroomkingdom.net/sounds/wav/smk/smk_lightning.wav'),
+      shell: new Audio('https://themushroomkingdom.net/sounds/wav/smk/smk_thwomp.wav'),
+      warning: new Audio('https://themushroomkingdom.net/sounds/wav/mk64/mk64_incoming_shell.wav'),
+      boo: new Audio('https://themushroomkingdom.net/sounds/wav/sm64/sm64_boo.wav'),
+      explosion: new Audio('https://themushroomkingdom.net/sounds/wav/sm64/sm64_explosion.wav')
+    };
+
+    function playSound(name) {
+      try { 
+        SOUNDS[name].currentTime = 0; 
+        SOUNDS[name].play().catch(e => console.log("Audio blocked:", e)); 
+      } catch(e) {}
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let globalSaldoMinutes = 0;
+    let saveTimeout = null;
+    let currentAvatarId = 'mario'; 
+    let jaTocouStart = false; 
+    let attackUnsubscribe = null; 
+    
+    // Variáveis para o modal de ataque
+    let targetUserId = null;
+    let targetUserName = null;
+
+    function initCharSelect() {
+      const select = document.getElementById('charSelect');
+      select.innerHTML = "";
+      for (const [id, url] of Object.entries(CHARACTERS)) {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = id.toUpperCase();
+        select.appendChild(option);
+      }
+      atualizarAvatarUI();
+    }
+
+    window.mudarPersonagem = () => {
+      const select = document.getElementById('charSelect');
+      currentAvatarId = select.value;
+      atualizarAvatarUI();
+      triggerAutoSave(); 
+    };
+
+    function atualizarAvatarUI() {
+      const img = document.getElementById('currentAvatar');
+      img.src = CHARACTERS[currentAvatarId];
+    }
+
+    window.switchTab = (tab) => {
+      document.getElementById('tabPonto').style.display = tab === 'ponto' ? 'block' : 'none';
+      document.getElementById('tabRanking').style.display = tab === 'ranking' ? 'block' : 'none';
+      document.getElementById('tabBtnPonto').className = tab === 'ponto' ? 'mk-tab active' : 'mk-tab';
+      document.getElementById('tabBtnRank').className = tab === 'ranking' ? 'mk-tab active' : 'mk-tab';
+      document.getElementById('footerControls').style.display = tab === 'ponto' ? 'flex' : 'none';
+      if(tab === 'ranking') window.carregarRanking();
+    };
+
+    window.fazerLogin = async () => {
+      playSound('motor'); 
+      const email = document.getElementById('email').value;
+      const pass = document.getElementById('password').value;
+      const btn = document.querySelector('.btn-start');
+      btn.innerText = "LIGANDO MOTORES...";
+      try {
+        await setPersistence(auth, browserSessionPersistence);
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (error) {
+        alert("FALHA NA LARGADA: " + error.message);
+        btn.innerText = "LARGADA! 🚀";
+      }
+    };
+
+    window.fazerLogout = () => {
+      if(attackUnsubscribe) attackUnsubscribe();
+      signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        currentUser = user;
+        document.body.classList.add('race-mode'); 
+        document.getElementById('loginView').classList.remove('active');
+        document.getElementById('appView').classList.add('active');
+        document.getElementById('userNameInput').value = user.displayName || "";
+        
+        const isAdmin = user.email === ADMIN_EMAIL;
+        document.getElementById('btnAdminClear').style.display = isAdmin ? 'block' : 'none';
+
+        if (!jaTocouStart) {
+            initCharSelect(); 
+            window.switchTab('ponto');
+            carregarDadosDoFirebase();
+            playSound('start'); 
+            jaTocouStart = true;
+            iniciarEscutaDeAtaques(user.uid); 
+        }
+
+      } else {
+        currentUser = null;
+        jaTocouStart = false; 
+        if(attackUnsubscribe) attackUnsubscribe();
+
+        document.body.classList.remove('race-mode'); 
+        document.getElementById('loginView').classList.add('active');
+        document.getElementById('appView').classList.remove('active');
+        document.querySelector('.btn-start').innerText = "LARGADA! 🚀";
+      }
+    });
+
+    // --- SISTEMA DE ATAQUE ---
+    
+    function iniciarEscutaDeAtaques(userId) {
+      const userRef = doc(db, "users", userId);
+      attackUnsubscribe = onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data.incomingAttack) {
+            receberAtaque(data.incomingAttack, data.attackerName);
+            updateDoc(userRef, { incomingAttack: null, attackerName: null });
+          }
+        }
+      });
+    }
+
+    function receberAtaque(attackId, attackerName) {
+      const item = ATTACK_ITEMS.find(i => i.id === attackId);
+      if(!item) return;
+
+      const toast = document.getElementById('toastMessage');
+      toast.innerHTML = `${item.icon} <strong>${attackerName || 'Alguém'}</strong> jogou ${item.name} em você!`;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 4000);
+
+      // --- EFEITOS APLICADOS ---
+      if (attackId === 'banana') {
+        playSound('banana');
+        document.body.classList.add('banana-effect');
+        setTimeout(() => document.body.classList.remove('banana-effect'), 1000);
+      } 
+      else if (attackId === 'blooper') {
+        playSound('blooper');
+        const overlay = document.getElementById('inkOverlay');
+        overlay.classList.add('ink-active');
+        setTimeout(() => overlay.classList.remove('ink-active'), 4000);
+      } 
+      else if (attackId === 'lightning') {
+        playSound('lightning');
+        document.body.classList.add('lightning-effect');
+        setTimeout(() => document.body.classList.remove('lightning-effect'), 5000); 
+      } 
+      else if (attackId === 'shell') {
+        playSound('warning');
+        setTimeout(() => {
+          playSound('shell');
+          document.body.classList.add('shell-effect');
+          setTimeout(() => document.body.classList.remove('shell-effect'), 500);
+        }, 1000);
+      }
+      else if (attackId === 'boo') {
+        playSound('boo');
+        document.body.classList.add('boo-effect');
+        setTimeout(() => document.body.classList.remove('boo-effect'), 5000); 
+      }
+      else if (attackId === 'bobomb') {
+        playSound('explosion');
+        document.body.classList.add('bobomb-effect');
+        // Aumentado para 4000ms (4 segundos)
+        setTimeout(() => document.body.classList.remove('bobomb-effect'), 4000);
+      }
+    }
+
+    // --- FUNÇÕES DO MODAL DE ATAQUE ---
+    window.abrirMenuAtaque = (id, nome) => {
+      targetUserId = id;
+      targetUserName = nome;
+      document.getElementById('modalTargetName').innerText = `Alvo: ${nome}`;
+      document.getElementById('itemSelectionModal').style.display = 'flex';
+      playSound('itemBox');
+    };
+
+    window.fecharModalAtaque = () => {
+      document.getElementById('itemSelectionModal').style.display = 'none';
+      targetUserId = null;
+    };
+
+    window.selecionarItem = async (itemId) => {
+      if(!targetUserId) return;
+      const item = ATTACK_ITEMS.find(i => i.id === itemId);
+      
+      try {
+        const myName = document.getElementById('userNameInput').value || "Um Piloto";
+        await updateDoc(doc(db, "users", targetUserId), {
+          incomingAttack: itemId,
+          attackerName: myName
+        });
+        alert(`Você jogou ${item.name} em ${targetUserName}!`);
+        fecharModalAtaque();
+      } catch (e) {
+        // MENSAGEM DE ERRO MELHORADA SE FOR PERMISSÃO
+        if(e.code === 'permission-denied') {
+            alert("ERRO DE PERMISSÃO: O Firebase bloqueou este ataque. Peça ao administrador para atualizar as REGRAS no console.");
+        } else {
+            alert("Erro ao atacar: " + e.message);
+        }
+      }
+    };
+
+    window.triggerAutoSave = () => {
+      const statusEl = document.getElementById('saveStatus');
+      statusEl.textContent = "💾 ...";
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(salvarAutomaticamente, 1000);
+    };
+
+    window.toMinutes = (hhmm) => {
+      if (!hhmm || !/^-?\d{2}:\d{2}$/.test(hhmm)) return 0;
+      const negativo = hhmm.startsWith("-");
+      const [h, m] = hhmm.replace("-","").split(":").map(Number);
+      return negativo ? -(h*60+m) : h*60+m;
+    };
+
+    window.toHHMM = (mins) => {
+      const negativo = mins < 0;
+      mins = Math.abs(mins);
+      const h = Math.floor(mins/60).toString().padStart(2,"0");
+      const m = (mins%60).toString().padStart(2,"0");
+      return (negativo?"-":"")+h+":"+m;
+    };
+
+    window.formatarDataFinal = (valor) => valor.slice(0,2) + "/" + valor.slice(2,4) + "/" + valor.slice(4,8);
+
+    function atualizarGauge(minutes) {
+      const needle = document.getElementById('gaugeNeedle');
+      const MAX_MIN = 40 * 60; 
+      let rotation = 270; 
+
+      if (minutes !== 0) {
+        const percent = minutes / MAX_MIN; 
+        const angle = percent * 90; 
+        rotation = 270 + angle;
+      }
+      
+      if(rotation < 180) rotation = 180;
+      if(rotation > 360) rotation = 360;
+
+      needle.style.transform = `rotate(${rotation}deg)`;
+      needle.style.backgroundColor = minutes >= 0 ? 'var(--mk-green)' : 'var(--mk-red)';
+    }
+
+    window.adicionarDiaManual = () => {
+      let dataInput = document.getElementById("dataDia").value;
+      if (!/^\d{8}$/.test(dataInput)) { alert("Use o formato DDMMAAAA"); return; }
+      
+      playSound('coin'); 
+
+      const formatted = window.formatarDataFinal(dataInput);
+      const [dia, mes, ano] = formatted.split("/").map(Number);
+      const dataObj = new Date(ano, mes - 1, dia);
+      const diasSemana = ["DOM","SEG","TER","QUA","QUI","SEX","SÁB"];
+      adicionarLinhaNaTabela({
+        diaSemana: diasSemana[dataObj.getDay()],
+        data: formatted,
+        entrada: "08:00", saidaIntervalo: "12:00", retornoIntervalo: "13:00", saidaFinal: "17:00",
+        horasTrabalhadas: "00:00", saldoDia: "00:00"
+      });
+      window.triggerAutoSave();
+      document.getElementById("dataDia").value = ""; 
+    };
+
+    function adicionarLinhaNaTabela(dados) {
+      const tbody = document.querySelector("#tabelaPonto tbody");
+      const tr = document.createElement("tr");
+      tr.className = "data-row";
+      tr.innerHTML = `
+        <td style="font-weight:800; color:var(--mk-blue);">${dados.diaSemana}</td>
+        <td style="color:#777;">${dados.data}</td>
+        <td><input type="time" value="${dados.entrada}" onchange="recalcularLinha(this)"></td>
+        <td><input type="time" value="${dados.saidaIntervalo}" onchange="recalcularLinha(this)"></td>
+        <td><input type="time" value="${dados.retornoIntervalo}" onchange="recalcularLinha(this)"></td>
+        <td><input type="time" value="${dados.saidaFinal}" onchange="recalcularLinha(this)"></td>
+        <td class="horasTrabalhadas" style="font-weight:bold;">${dados.horasTrabalhadas}</td>
+        <td class="saldoDia" style="font-weight:900;">${dados.saldoDia}</td>
+        <td><button onclick="removerLinha(this)" style="background:none; border:none; color:#ccc; cursor:pointer; font-size:18px;">&times;</button></td>
+      `;
+      tbody.appendChild(tr);
+      window.recalcularLinha(tr.querySelector('input'), false);
+    }
+
+    window.removerLinha = async (btn) => {
+      if(!confirm("Excluir este dia?")) return;
+      playSound('delete'); 
+
+      const tr = btn.closest("tr");
+      const dataTexto = tr.cells[1].textContent; 
+      const docId = dataTexto.split("/").reverse().join(""); 
+
+      tr.remove();
+      window.atualizarSaldoDisplay();
+      window.triggerAutoSave();
+
+      if (currentUser) {
+        try { await deleteDoc(doc(db, "users", currentUser.uid, "records", docId)); } 
+        catch (e) { console.error(e); }
+      }
+    };
+
+    // --- NOVA FUNÇÃO DE EXCLUIR TUDO ---
+    window.excluirTodosDias = async () => {
+      if(!currentUser) return;
+      if(!confirm("TEM CERTEZA? Isso apagará TODO o seu histórico de horas!")) return;
+
+      const tbody = document.querySelector("#tabelaPonto tbody");
+      // Limpa visualmente primeiro para dar feedback rápido
+      tbody.innerHTML = "";
+      window.atualizarSaldoDisplay();
+      
+      playSound('delete');
+
+      // Apaga do Firebase
+      const q = query(collection(db, "users", currentUser.uid, "records"));
+      const snapshot = await getDocs(q);
+      const batch = writeBatch(db);
+      
+      snapshot.forEach(doc => {
+        batch.delete(doc.ref);
+      });
+
+      // Também reseta o saldo total e data no perfil
+      const userRef = doc(db, "users", currentUser.uid);
+      batch.update(userRef, { 
+        totalBalance: 0,
+        lastRecordDate: "" 
+      });
+
+      await batch.commit();
+      document.getElementById('saveStatus').textContent = "🗑️ LIMPO";
+    };
+
+    window.recalcularLinha = (elemento, shouldSave = true) => {
+      const linha = elemento.closest("tr");
+      const inputs = linha.querySelectorAll("input[type='time']");
+      const ent = window.toMinutes(inputs[0].value);
+      const sai1 = window.toMinutes(inputs[1].value);
+      const ent2 = window.toMinutes(inputs[2].value);
+      const sai2 = window.toMinutes(inputs[3].value);
+      const totalTrabalhado = (sai1 - ent) + (sai2 - ent2);
+      const diaSemana = linha.cells[0].textContent;
+      let jornadaEsperada = (diaSemana === "SEX") ? 8*60 : (diaSemana === "SÁB" || diaSemana==="DOM") ? 0 : 9*60; 
+      const saldo = totalTrabalhado - jornadaEsperada;
+      linha.querySelector(".horasTrabalhadas").textContent = window.toHHMM(totalTrabalhado);
+      const saldoEl = linha.querySelector(".saldoDia");
+      saldoEl.textContent = window.toHHMM(saldo);
+      saldoEl.style.color = saldo >= 0 ? "var(--mk-green)" : "var(--mk-red)";
+      window.atualizarSaldoDisplay();
+      if(shouldSave) window.triggerAutoSave();
+    };
+
+    window.atualizarSaldoDisplay = () => {
+      let saldoInicial = window.toMinutes(document.getElementById("saldoInicial").value);
+      let saldoTabela = 0;
+      document.querySelectorAll("#tabelaPonto tbody tr").forEach(tr => {
+        saldoTabela += window.toMinutes(tr.querySelector(".saldoDia").textContent);
+      });
+      globalSaldoMinutes = saldoInicial + saldoTabela;
+      const finalEl = document.getElementById("saldoFinal");
+      finalEl.textContent = window.toHHMM(globalSaldoMinutes);
+      finalEl.style.color = globalSaldoMinutes >= 0 ? "var(--mk-yellow)" : "#ffcccc";
+      
+      atualizarGauge(globalSaldoMinutes); 
+      window.triggerAutoSave();
+    };
+
+    async function salvarAutomaticamente() {
+      if (!currentUser) return;
+      
+      const nomeInput = document.getElementById('userNameInput').value;
+      const saldoInicialVal = document.getElementById("saldoInicial").value;
+      
+      if(nomeInput && nomeInput !== currentUser.displayName) {
+        updateProfile(currentUser, { displayName: nomeInput }).catch(console.error);
+      }
+
+      const batch = writeBatch(db);
+      const userRef = doc(db, "users", currentUser.uid);
+      const recordsRef = collection(db, "users", currentUser.uid, "records");
+      
+      let ultimaDataRegistrada = "";
+      const rows = document.querySelectorAll("#tabelaPonto tbody tr");
+      rows.forEach(tr => {
+        const dataTexto = tr.cells[1].textContent; 
+        const numAtual = parseInt(dataTexto.split("/").reverse().join(""));
+        const numUltima = ultimaDataRegistrada ? parseInt(ultimaDataRegistrada.split("/").reverse().join("")) : 0;
+
+        if(numAtual > numUltima) {
+            ultimaDataRegistrada = dataTexto;
+        }
+      });
+
+      batch.set(userRef, { 
+        totalBalance: globalSaldoMinutes,
+        lastUpdate: new Date(),
+        name: nomeInput || "Corredor",
+        email: currentUser.email,
+        saldoInicialPreferido: saldoInicialVal,
+        avatarId: currentAvatarId,
+        lastRecordDate: ultimaDataRegistrada
+      }, { merge: true });
+
+      const linhas = document.querySelectorAll("#tabelaPonto tbody tr");
+      linhas.forEach(tr => {
+        const dataTexto = tr.cells[1].textContent; 
+        const docId = dataTexto.split("/").reverse().join(""); 
+        const dadosLinha = {
+          diaSemana: tr.cells[0].textContent,
+          data: dataTexto,
+          entrada: tr.querySelectorAll("input")[0].value,
+          saidaIntervalo: tr.querySelectorAll("input")[1].value,
+          retornoIntervalo: tr.querySelectorAll("input")[2].value,
+          saidaFinal: tr.querySelectorAll("input")[3].value,
+          horasTrabalhadas: tr.querySelector(".horasTrabalhadas").textContent,
+          saldoDia: tr.querySelector(".saldoDia").textContent
+        };
+        batch.set(doc(recordsRef, docId), dadosLinha);
+      });
+      try { 
+        await batch.commit(); 
+        document.getElementById('saveStatus').textContent = "☁️ OK"; 
+      } catch (e) { document.getElementById('saveStatus').textContent = "❌ ERRO"; }
+    };
+
+    async function carregarDadosDoFirebase() {
+      if (!currentUser) return;
+      const tbody = document.querySelector("#tabelaPonto tbody");
+      tbody.innerHTML = "";
+      try {
+        const userSnap = await getDoc(doc(db, "users", currentUser.uid));
+        if (userSnap.exists()) {
+           const data = userSnap.data();
+           if(data.saldoInicialPreferido) document.getElementById("saldoInicial").value = data.saldoInicialPreferido;
+           if(data.name) document.getElementById('userNameInput').value = data.name;
+           
+           if(data.avatarId) {
+             currentAvatarId = data.avatarId;
+             document.getElementById('charSelect').value = currentAvatarId;
+             atualizarAvatarUI();
+           }
+        }
+      } catch (e) { }
+      const q = query(collection(db, "users", currentUser.uid, "records"));
+      const querySnapshot = await getDocs(q);
+      let registros = [];
+      querySnapshot.forEach((doc) => registros.push(doc.data()));
+      registros.sort((a, b) => {
+        const da = a.data.split("/").reverse().join("");
+        const db = b.data.split("/").reverse().join("");
+        return da.localeCompare(db);
+      });
+      registros.forEach(r => adicionarLinhaNaTabela(r));
+      window.atualizarSaldoDisplay();
+    }
+
+    // --- FUNÇÕES DE ADMINISTRAÇÃO (TRAVADAS) ---
+    window.excluirUsuarioDoRank = async (userId) => {
+        // Trava de segurança: Só o Admin pode executar
+        if(currentUser.email !== ADMIN_EMAIL) return;
+
+        if(!confirm("Lançar Casco Azul neste usuário?")) return;
+        try {
+            await deleteDoc(doc(db, "users", userId));
+            playSound('delete');
+            const rankTab = document.getElementById('tabRanking');
+            if(rankTab.style.display !== 'none') window.carregarRanking();
+        } catch(e) { alert(e.message); }
+    };
+
+    window.adminZerarRanking = async () => {
+        // Trava de segurança
+        if(currentUser.email !== ADMIN_EMAIL) return;
+
+        if(!confirm("ZERAR TUDO?")) return;
+        const batch = writeBatch(db);
+        const snapshot = await getDocs(collection(db, "users"));
+        snapshot.forEach(doc => batch.update(doc.ref, { totalBalance: 0 }));
+        await batch.commit();
+        window.carregarRanking();
+    };
+
+    window.carregarRanking = async () => {
+      const listContainer = document.getElementById("rankingList");
+      listContainer.innerHTML = "<div style='text-align:center; padding:20px; color:#999;'>Calculando...</div>";
+
+      try {
+        const q = query(collection(db, "users"), orderBy("totalBalance", "desc"));
+        const snapshot = await getDocs(q);
+        
+        listContainer.innerHTML = "";
+        let posicao = 1;
+
+        if(snapshot.empty) {
+          listContainer.innerHTML = "<div style='text-align:center; padding:20px;'>Nenhum piloto na pista.</div>";
+          return;
+        }
+
+        snapshot.forEach(doc => {
+          const user = doc.data();
+          const isMe = doc.id === currentUser.uid;
+          const isAdmin = currentUser.email === ADMIN_EMAIL;
+          
+          let cardClass = "rank-card";
+          if(posicao === 1) cardClass += " pos-1";
+          else if(posicao === 2) cardClass += " pos-2";
+          else if(posicao === 3) cardClass += " pos-3";
+
+          // Lógica do botão de ação: TODOS PODEM ATACAR (MENOS A SI MESMO)
+          let actionBtnHTML = "";
+          if (isMe) {
+             actionBtnHTML = ""; 
+          } else {
+             // O botão "?" agora aparece para TODOS
+             actionBtnHTML = `<button class="btn-item-box" onclick="abrirMenuAtaque('${doc.id}', '${user.name}')" title="Usar Item">❓</button>`;
+          }
+          
+          // BOTÃO DE BANIR: SÓ APARECE SE FOR ADMIN
+          if(isAdmin && !isMe) {
+             actionBtnHTML += `<button class="btn-bomb" onclick="excluirUsuarioDoRank('${doc.id}')" title="Banir">💣</button>`;
+          }
+
+          const scoreClass = (user.totalBalance || 0) >= 0 ? "text-pos" : "text-neg";
+          const icon = posicao === 1 ? "👑" : "#";
+          const avatarUrl = CHARACTERS[user.avatarId || 'mario'];
+          const lastDate = user.lastRecordDate ? `Última volta: ${user.lastRecordDate}` : "";
+
+          const html = `
+            <div class="${cardClass}">
+              <div class="rank-num">${icon == "#" ? posicao : icon}</div>
+              
+              <div style="text-align:center;">
+                <img src="${avatarUrl}" class="rank-img">
+              </div>
+
+              <div class="rank-details">
+                <strong>${user.name || "Desconhecido"} ${isMe ? "(Você)" : ""}</strong>
+                <div class="rank-last-seen">${lastDate}</div>
+              </div>
+              
+              <div class="rank-score ${scoreClass}">
+                ${window.toHHMM(user.totalBalance || 0)}
+              </div>
+
+              <div class="rank-action">
+                ${actionBtnHTML}
+              </div>
+            </div>
+          `;
+          
+          listContainer.insertAdjacentHTML('beforeend', html);
+          posicao++;
+        });
+        
+      } catch (e) {
+        listContainer.innerHTML = "<div style='text-align:center; color:red;'>Erro na comunicação.</div>";
+      }
+    };
+
+    document.getElementById('password').addEventListener('keypress', function (e) {
+      if (e.key === 'Enter') {
+        window.fazerLogin();
+      }
+    });
+  </script>
+</body>
+</html>
